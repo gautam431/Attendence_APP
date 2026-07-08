@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+<item
+    android:id="@+id/nav_home"
+    android:icon="@android:drawable/ic_menu_myplaces"
+    android:title="Home"/>
+    <item
+        android:id="@+id/nav_work_update"
+        android:icon="@android:drawable/ic_menu_edit"
+        android:title="Work update"/>
+    <item
+        android:id="@+id/nav_join_meeting"
+        android:icon="@android:drawable/ic_menu_call"
+        android:title="Join Meeting"/>
+</menu>
