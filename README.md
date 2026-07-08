@@ -1,10 +1,35 @@
-# Attendance App (Android, Kotlin + Firebase)
+# AttendIQ — Smart Attendance System (Android, Kotlin + Firebase)
 
-A native Android app for employee attendance tracking, matching the spec doc:
-Login → Dashboard → Attendance → Attendance History → Employee Management (Admin) → Reports (Admin) → Profile.
+A native Android app for employee attendance tracking:
+Login (role-aware) → Dashboard → Attendance (GPS + selfie check-in/out, offline-first) →
+Attendance History (with PDF/Excel export) → Employee Management (Admin) →
+Reports (Admin, with PDF/Excel export) → Profile.
 
-Bonus features (GPS validation, selfie capture, offline sync, notifications, dark mode)
-are **not** included in this pass — this is the core-module build you asked for first.
+## Features
+
+**Employee**
+- Email/password login
+- Check-in / Check-out with timestamp, GPS location, and selfie capture
+- Works fully offline — check-ins/outs queue locally (Room DB) and sync automatically
+  once the device is back online (`SyncWorker`)
+- Attendance History with PDF / Excel (CSV) export and native share sheet
+- Bottom navigation: Home, Work Update, Join Meeting
+- Daily check-in reminder notification
+- Personal profile with password change
+
+**Admin**
+- Dedicated Admin login — enforced role check means an admin account can only sign in
+  from the **Admin** tab, and an employee account can only sign in from the
+  **Employee** tab (mismatches sign the user back out with a clear error)
+- Dashboard with live attendance rate, present/absent/total counts, and a weekly
+  overview chart
+- Employee management (add/edit employee records)
+- Attendance Reports — Daily / Weekly / Monthly views with total working hours,
+  PDF/Excel export, and native share sheet
+- Bottom navigation: Home, Work Update, Join Meeting
+
+**Shared**
+- Teal "AttendIQ" visual theme (light + dark mode)
 
 ## 1. Firebase setup (required before this will run)
 
@@ -19,13 +44,26 @@ are **not** included in this pass — this is the core-module build you asked fo
 
 ## 2. Firestore structure
 
-- `employees/{uid}` → `{ uid, name, email, phone, department, role }` (`role` is `"employee"` or `"admin"`)
-- `attendance/{uid}_{yyyy-MM-dd}` → `{ uid, employeeName, date, checkInTime, checkOutTime, checkInMillis, checkOutMillis, status }`
+- `employees/{uid}` → `{ uid, name, email, phone, department, role }` (`role` is `"employee"` or `"admin"`, lowercase, exact match — this is what the login screen checks against the selected tab)
+- `attendance/{uid}_{yyyy-MM-dd}` → `{ uid, employeeName, date, checkInTime, checkOutTime, checkInMillis, checkOutMillis, status, selfiePath }`
 
 Using `{uid}_{date}` as the document ID is what enforces "one check-in per day" —
 the app checks for that doc's existence before allowing a check-in.
 
-## 3. Recommended Firestore security rules (starting point)
+## 3. Required Firestore index
+
+The Attendance History screen queries `attendance` with an equality filter on `uid`
+plus a sort on `date`, which needs a composite index:
+
+- Collection: `attendance`
+- Fields: `uid` (Ascending), `date` (Descending)
+- Query scope: Collection
+
+Firestore Console → Firestore Database → **Indexes** tab → **Create Index** → fill in
+the above. (The app will also surface a direct console link in the error message the
+first time this query runs without the index.)
+
+## 4. Recommended Firestore security rules (starting point)
 
 ```
 rules_version = '2';
@@ -47,36 +85,44 @@ service cloud.firestore {
 }
 ```
 
-## 4. Creating your first Admin user
+## 5. Creating your first Admin user
 
 Since there's no employee yet to log in as an admin and create the first admin, do this once:
 1. In Firebase Console → Authentication → add a user manually (email + password).
 2. In Firestore → create a document in `employees` with that user's **UID** as the document ID, with `role: "admin"`.
-3. Log in with that email/password in the app — you'll land on the Admin Dashboard, and can add every other employee from there (Employee Management → + button).
+3. Log in with that email/password in the app, selecting the **Admin** tab — you'll land on the Admin Dashboard, and can add every other employee from there (Employee Management → + button).
 
-## 5. Opening the project
+## 6. Opening the project
 
 Open this folder in Android Studio (Koala or newer), let Gradle sync, add
-`google-services.json` as above, then Run.
+`google-services.json` as above, then Run. Min SDK 24, target/compile SDK 35.
 
-## 6. Known limitations (by design, for this first core-module pass)
+## 7. Known limitations
 
 - **Deleting an employee** removes their Firestore profile but not their Firebase Auth
   account — fully deleting the auth account requires the Admin SDK on a backend (e.g. a
   Cloud Function), which the client app can't do directly.
 - **Change Password** may ask the admin/employee to re-login first if their session is old
   (a Firebase Auth security requirement for sensitive operations).
-- No GPS/selfie/offline-sync/notifications/dark-mode yet — say the word and I'll add
-  them as a follow-up pass.
+- **Join Meeting** currently opens a hardcoded meeting URL — wire this up to a
+  per-day/per-team link (e.g. stored in Firestore) if you need dynamic meeting links.
 
-## Module map (matches your doc)
+## Module map
 
 | Doc module | Files |
 |---|---|
 | 1. Login | `LoginActivity.kt` |
 | 2. Dashboard | `employee/EmployeeDashboardActivity.kt`, `admin/AdminDashboardActivity.kt` |
-| 3. Attendance | check-in/out logic inside `EmployeeDashboardActivity.kt` |
+| 3. Attendance | check-in/out logic inside `EmployeeDashboardActivity.kt`, offline queue in `utils/AppDatabase.kt` / `utils/AttendanceDao.kt` / `utils/SyncWorker.kt` |
 | 4. Attendance History | `employee/AttendanceHistoryActivity.kt` |
 | 5. Employee Management | `admin/EmployeeManagementActivity.kt`, `admin/AddEditEmployeeActivity.kt` |
 | 6. Reports | `admin/ReportsActivity.kt` |
 | 7. Profile | `employee/ProfileActivity.kt` |
+| Export (PDF/CSV) | `utils/ExportHelper.kt` |
+| GPS | `utils/LocationHelper.kt` |
+| Selfie capture | `utils/ImageHelper.kt` |
+| Reminders | `utils/ReminderWorker.kt` |
+
+## License
+
+Add a license of your choice (MIT is a common default for personal/portfolio projects) — see [choosealicense.com](https://choosealicense.com/).
